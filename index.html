@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local Directory</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f5f6f8;color:#1c2430}
+header{background:#14532d;color:#fff;padding:20px 16px;text-align:center}
+main{max-width:900px;margin:auto;padding:16px}
+input,select{padding:12px;border:1px solid #ccd;border-radius:8px;font-size:16px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.bar input{flex:1;min-width:200px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.card{background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 3px #0002}
+.card h3{margin:0 0 4px}
+.card small{color:#14532d;font-weight:600}
+.card a{display:inline-block;margin-right:12px}
+.ad{display:block;background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:14px;margin-bottom:16px;text-align:center;color:inherit;text-decoration:none}
+.ad img{max-width:100%;max-height:200px;display:block;margin:0 auto 6px}
+.ad em{display:block;font-size:12px;color:#78716c}
+</style>
+</head>
+<body>
+<header><h1>Local Directory</h1><div>Find shops and services near you</div></header>
+<main>
+  <div id="adTop"></div>
+  <h2>About Us</h2>
+  <div id="org" class="grid"></div>
+  <h2>Families</h2>
+  <div class="bar">
+    <input id="fq" placeholder="Search family, head or place" aria-label="Search families">
+    <select id="grp" aria-label="Group"></select>
+  </div>
+  <p id="count"></p>
+  <div id="fam" class="grid"></div>
+  <h2>Directory</h2>
+  <div class="bar">
+    <input id="q" placeholder="Search name, category or place" aria-label="Search">
+    <select id="cat" aria-label="Category"></select>
+  </div>
+  <div id="list" class="grid"></div>
+  <p id="note"></p>
+  <div id="adBottom"></div>
+</main>
+<script>
+// Paste your published Google Sheet CSV links between the quotes
+const LISTINGS_CSV = "";
+const ADS_CSV = "";
+const FAMILIES_CSV = "";
+const ORG_CSV = "";
+
+let families = Array.from({length:18},(_,i)=>({group:String(i+1),family:"Sample Family "+(i+1),head:"Name",members:"4",place:"Place",phone:""}));
+let org = [
+  {title:"Organisation name",details:"Address and short description",phone:""},
+  {title:"President",details:"Name",phone:""},
+  {title:"Secretary",details:"Name",phone:""}
+];
+
+let listings = [
+  {name:"Sample Bakery",category:"Food",phone:"0000000000",place:"Main Road",website:""},
+  {name:"Sample Electricals",category:"Services",phone:"0000000000",place:"Market",website:""},
+  {name:"Sample Tuition Centre",category:"Education",phone:"0000000000",place:"Bus Stand",website:""}
+];
+let ads = [
+  {position:"top",text:"Your advertisement here",image:"",link:"",start:"",end:"",active:"yes"},
+  {position:"bottom",text:"Advertise with us",image:"",link:"",start:"",end:"",active:"yes"}
+];
+
+function parseCSV(s){
+  const rows=[]; let row=[], cell="", quoted=false;
+  for(let i=0;i<s.length;i++){
+    const c=s[i];
+    if(quoted){
+      if(c=='"' && s[i+1]=='"'){cell+='"';i++}
+      else if(c=='"') quoted=false;
+      else cell+=c;
+    } else if(c=='"') quoted=true;
+    else if(c==','){row.push(cell);cell=""}
+    else if(c=='\n'){row.push(cell);rows.push(row);row=[];cell=""}
+    else if(c!='\r') cell+=c;
+  }
+  if(cell||row.length){row.push(cell);rows.push(row)}
+  const head=(rows.shift()||[]).map(h=>h.trim().toLowerCase());
+  return rows.filter(r=>r.some(v=>v.trim()))
+    .map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]||"").trim()])));
+}
+
+const $=id=>document.getElementById(id);
+const safe=u=>/^https:\/\//i.test(u||"");
+function el(tag,text,parent){
+  const e=document.createElement(tag);
+  if(text) e.textContent=text;
+  if(parent) parent.appendChild(e);
+  return e;
+}
+
+function showAds(){
+  const d=new Date();
+  const today=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,"0")).join("-");
+  for(const [pos,id] of [["top","adTop"],["bottom","adBottom"]]){
+    const live=ads.filter(a=>(a.position||"").toLowerCase()==pos
+      && (a.active||"").toLowerCase()=="yes"
+      && (!a.start||a.start<=today) && (!a.end||a.end>=today));
+    const box=$(id);
+    let i=0;
+    const draw=()=>{
+      box.textContent="";
+      if(!live.length) return;
+      const a=live[i++%live.length];
+      const w=el(safe(a.link)?"a":"div","",box);
+      w.className="ad";
+      if(safe(a.link)){w.href=a.link;w.target="_blank";w.rel="noopener sponsored"}
+      if(safe(a.image)){const im=el("img","",w);im.src=a.image;im.alt=a.text||"Advertisement"}
+      el("strong",a.text,w);
+      el("em","Advertisement",w);
+    };
+    draw();
+    if(live.length>1) setInterval(draw,5000);
+  }
+}
+
+function showList(){
+  const q=$("q").value.toLowerCase(), c=$("cat").value, list=$("list");
+  list.textContent="";
+  const found=listings.filter(x=>(!c||x.category==c)
+    && [x.name,x.category,x.place].join(" ").toLowerCase().includes(q));
+  for(const x of found){
+    const card=el("div","",list);card.className="card";
+    el("h3",x.name,card);el("small",x.category,card);el("p",x.place,card);
+    if(x.phone){el("a","Call "+x.phone,card).href="tel:"+x.phone}
+    if(safe(x.website)){const a=el("a","Website",card);a.href=x.website;a.target="_blank";a.rel="noopener"}
+  }
+  $("note").textContent=found.length?"":"No results found.";
+}
+
+function showFamilies(){
+  const q=$("fq").value.toLowerCase(), g=$("grp").value, box=$("fam");
+  box.textContent="";
+  const found=families.filter(x=>(!g||x.group==g)
+    && [x.family,x.head,x.place].join(" ").toLowerCase().includes(q));
+  for(const x of found){
+    const card=el("div","",box);card.className="card";
+    el("h3",x.family,card);el("small","Group "+x.group,card);
+    el("p",[x.head,x.place].filter(Boolean).join(", "),card);
+    if(x.members) el("p","Members: "+x.members,card);
+    if(x.phone){el("a","Call "+x.phone,card).href="tel:"+x.phone}
+  }
+  $("count").textContent="Families shown: "+found.length;
+}
+
+function showOrg(){
+  for(const x of org){
+    const card=el("div","",$("org"));card.className="card";
+    el("h3",x.title,card);el("p",x.details,card);
+    if(x.phone){el("a","Call "+x.phone,card).href="tel:"+x.phone}
+  }
+}
+
+async function load(url,fallback){
+  if(!url) return fallback;
+  try{
+    const r=await fetch(url,{cache:"no-store"});
+    if(!r.ok) throw new Error(r.status);
+    return parseCSV(await r.text());
+  }catch(e){ return []; }
+}
+
+(async()=>{
+  [listings,ads,families,org]=await Promise.all([load(LISTINGS_CSV,listings),load(ADS_CSV,ads),load(FAMILIES_CSV,families),load(ORG_CSV,org)]);
+  const groups=[...new Set(families.map(x=>x.group).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  for(const g of ["",...groups]){
+    el("option",g?"Group "+g:"All groups",$("grp")).value=g;
+  }
+  $("fq").oninput=$("grp").onchange=showFamilies;
+  showFamilies();showOrg();
+  for(const c of ["",...new Set(listings.map(x=>x.category).filter(Boolean))].values()){
+    el("option",c||"All categories",$("cat")).value=c;
+  }
+  $("q").oninput=$("cat").onchange=showList;
+  showList();showAds();
+})();
+</script>
+</body>
+</html>
