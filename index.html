@@ -20,30 +20,77 @@ input,select{padding:12px;border:1px solid #ccd;border-radius:8px;font-size:16px
 .ad{display:block;background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:14px;margin-bottom:16px;text-align:center;color:inherit;text-decoration:none}
 .ad img{max-width:100%;max-height:200px;display:block;margin:0 auto 6px}
 .ad em{display:block;font-size:12px;color:#78716c}
+html{scroll-behavior:smooth}
+nav{position:sticky;top:0;background:#166534;display:flex;flex-wrap:wrap;justify-content:center;z-index:1}
+nav a{color:#fff;text-decoration:none;padding:12px 14px}
+section{scroll-margin-top:60px;margin-bottom:28px}
+h2{border-bottom:3px solid #14532d;padding-bottom:6px}
+footer{background:#14532d;text-align:center;padding:18px}
+footer a{color:#fff}
+body{display:flex;flex-direction:column;min-height:100vh}
+main{width:100%;flex:1;padding-top:64px}
+#menuBtn{position:fixed;top:10px;left:10px;z-index:4;font-size:24px;background:#14532d;color:#fff;border:0;border-radius:8px;padding:6px 14px;cursor:pointer}
+nav#side{position:fixed;top:0;bottom:0;left:0;width:240px;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;padding-top:70px;transform:translateX(-100%);visibility:hidden;transition:.3s;z-index:3}
+nav#side a{padding:16px 22px;border-bottom:1px solid #fff3}
+body.open nav#side{transform:none;visibility:visible}
+#shade{position:fixed;inset:0;background:#0006;display:none;z-index:2}
+body.open #shade{display:block}
+#home{text-align:center}
+#home h1{margin:0 0 6px;color:#14532d}
+.sub{font-size:20px;margin:0 0 18px}
+#hero{display:block;margin:0 auto;max-width:100%;max-height:60vh;border-radius:12px}
+footer{display:flex;flex-wrap:wrap;justify-content:center;gap:18px}
+#hero[hidden]{display:none}
 </style>
 </head>
 <body>
-<header><h1>Local Directory</h1><div>Find shops and services near you</div></header>
+<button id="menuBtn" aria-label="Open menu" aria-expanded="false">&#9776;</button>
+<nav id="side">
+  <a href="#home">Home</a>
+  <a href="#about">About Us</a>
+  <a href="#families">Families</a>
+  <a href="#directory">Directory</a>
+</nav>
+<div id="shade"></div>
 <main>
+  <section id="home">
+    <h1>FIRST LINE NAME</h1>
+    <p class="sub">Second Line Name</p>
+    <!-- Upload pictures to GitHub named slide1.jpg, slide2.jpg ... up to slide20.jpg -->
+    <img id="hero" alt="Organisation photo" hidden>
+  </section>
   <div id="adTop"></div>
-  <h2>About Us</h2>
-  <div id="org" class="grid"></div>
-  <h2>Families</h2>
-  <div class="bar">
-    <input id="fq" placeholder="Search family, head or place" aria-label="Search families">
-    <select id="grp" aria-label="Group"></select>
-  </div>
-  <p id="count"></p>
-  <div id="fam" class="grid"></div>
-  <h2>Directory</h2>
-  <div class="bar">
-    <input id="q" placeholder="Search name, category or place" aria-label="Search">
-    <select id="cat" aria-label="Category"></select>
-  </div>
-  <div id="list" class="grid"></div>
-  <p id="note"></p>
+  <section id="about">
+    <h2>About Us</h2>
+    <div id="org" class="grid"></div>
+  </section>
+  <section id="families">
+    <h2>Families</h2>
+    <div class="bar">
+      <input id="fq" placeholder="Search family, head or place" aria-label="Search families">
+      <select id="grp" aria-label="Group"></select>
+    </div>
+    <p id="count"></p>
+    <div id="fam" class="grid"></div>
+  </section>
+  <section id="directory">
+    <h2>Directory</h2>
+    <div class="bar">
+      <input id="q" placeholder="Search name, category or place" aria-label="Search">
+      <select id="cat" aria-label="Category"></select>
+    </div>
+    <div id="list" class="grid"></div>
+    <p id="note"></p>
+  </section>
   <div id="adBottom"></div>
 </main>
+<footer>
+  <!-- Replace these with your own web addresses -->
+  <a href="https://example.com" target="_blank" rel="noopener">Website</a>
+  <a href="https://facebook.com" target="_blank" rel="noopener">Facebook</a>
+  <a href="https://youtube.com" target="_blank" rel="noopener">YouTube</a>
+  <a href="mailto:name@example.com">Email</a>
+</footer>
 <script>
 // Paste your published Google Sheet CSV links between the quotes
 const LISTINGS_CSV = "";
@@ -181,10 +228,38 @@ async function load(url,fallback){
   $("q").oninput=$("cat").onchange=showList;
   showList();showAds();
 })();
-</script>
-</body>
-</html>
 
+// Side menu and page switching
+const pages=["home","about","families","directory"];
+function showPage(){
+  const id=pages.includes(location.hash.slice(1))?location.hash.slice(1):"home";
+  for(const p of pages) $(p).hidden=p!==id;
+  $("adTop").hidden=$("adBottom").hidden=id==="home"; // no ads on the front page
+  setMenu(false);
+  window.scrollTo({top:0,behavior:"instant"});
+}
+function setMenu(open){
+  document.body.classList.toggle("open",open);
+  $("menuBtn").setAttribute("aria-expanded",open);
+}
+$("menuBtn").onclick=()=>setMenu(!document.body.classList.contains("open"));
+$("shade").onclick=()=>setMenu(false);
+$("side").onclick=()=>setMenu(false);
+window.onhashchange=showPage;
+showPage();
+
+// Picture slideshow
+const SECONDS=8, MAX_SLIDES=20;
+(async()=>{
+  const found=await Promise.all(Array.from({length:MAX_SLIDES},(_,n)=>new Promise(done=>{
+    const url="slide"+(n+1)+".jpg?v="+Date.now(), im=new Image();
+    im.onload=()=>done(url); im.onerror=()=>done(null); im.src=url;
+  })));
+  const slides=found.filter(Boolean);
+  if(!slides.length) return;
+  let i=0;
+  $("hero").src=slides[0]; $("hero").hidden=false;
+  if(slides.length>1) setInterval(()=>{i=(i+1)%slides.length;$("hero").src=slides[i]},SECONDS*1000);
 })();
 </script>
 </body>
